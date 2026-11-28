@@ -57,8 +57,8 @@ func New(c Config, sink Sink) (*Service, error) {
 	return &Service{config: c, book: book, writer: writer, connect: publicConnector, now: time.Now, jitter: rand.Float64}, nil
 }
 
-// Capture exposes the detached Phase 0C DTO, but no decision-point join or order
-// path is wired here. Callers must independently evaluate source/pipeline health.
+// Capture returns a detached snapshot of the current book without persisting it.
+// Callers must independently evaluate source/pipeline health (see Health).
 func (s *Service) Capture() (Snapshot, error) {
 	return s.book.Snapshot(s.now(), false, s.writer.Dropped())
 }
@@ -325,5 +325,5 @@ func joinUntil(done <-chan struct{}, deadline time.Time) bool {
 }
 
 // Also used by the cancellation goroutine: a faulty custom Close implementation
-// cannot panic across the goroutine boundary and terminate the trade listener.
+// cannot panic across the goroutine boundary and terminate the host process.
 func closeSocket(conn socket) { defer func() { _ = recover() }(); _ = conn.Close() }

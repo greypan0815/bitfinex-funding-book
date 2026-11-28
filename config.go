@@ -1,6 +1,7 @@
 // Package fundingbook records bounded, public-only aggregate funding depth.
-// It has independent transport and persistence, but still shares process failure
-// and memory limits with the trade listener. It must never gate order execution.
+// It has independent transport and persistence, but shares process failure and
+// memory limits with whatever program embeds it. Do not use it to gate order
+// execution: a missing or stale snapshot is reported, never papered over.
 package fundingbook
 
 import (
