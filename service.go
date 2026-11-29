@@ -57,8 +57,8 @@ func New(c Config, sink Sink) (*Service, error) {
 	return &Service{config: c, book: book, writer: writer, connect: publicConnector, now: time.Now, jitter: rand.Float64}, nil
 }
 
-// Capture exposes the detached Phase 0C DTO, but no decision-point join or order
-// path is wired here. Callers must independently evaluate source/pipeline health.
+// Capture returns a detached snapshot of the current book without persisting it.
+// Callers must independently evaluate source/pipeline health (see Health).
 func (s *Service) Capture() (Snapshot, error) {
 	return s.book.Snapshot(s.now(), false, s.writer.Dropped())
 }
@@ -133,11 +133,15 @@ func (s *Service) feedLoop(ctx context.Context) error {
 		if err == nil {
 			err = func() error { defer closeSocket(conn); return s.receive(ctx, conn) }()
 		}
+		// Each case sets its reason exactly once. A resync has already put the
+		// book in the "gap" state with its own reason, which Disconnect keeps
+		// while it clears the levels; any other failure is a transport failure.
 		var resync *ResyncError
-		if !errors.As(err, &resync) {
-			s.book.Disconnect("transport_failure_or_timeout")
+		reason := "transport_failure_or_timeout"
+		if errors.As(err, &resync) {
+			reason = resync.Reason
 		}
-		s.book.Disconnect("connection_closed")
+		s.book.Disconnect(reason)
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
@@ -236,8 +240,9 @@ func (s *Service) Health() map[string]any {
 	return map[string]any{"status": status, "feed_status": feed, "feed_reason": reason, "pipeline_lag_seconds": lag, "clock_regression": regression, "reconnects": s.reconnects, "missed_sampling_intervals": s.missed, "last_sample_at": iso(s.lastSampleAt), "task_failure": s.failure, "writer": writer}
 }
 
-// Run is module-local: transport and sink failures cannot stop the trade service.
-// Only the owner decides whether to enable it. Shutdown drains for a finite window.
+// Run is self-contained: transport and sink failures are contained here and do
+// not panic or exit the host process. Shutdown drains the writer for a finite
+// window.
 func (s *Service) Run(ctx context.Context) error {
 	s.mu.Lock()
 	if s.running {
@@ -309,7 +314,7 @@ func (s *Service) Run(ctx context.Context) error {
 		s.mu.Unlock()
 	}
 	// An injected sink that ignores context can retain at most one writer. The
-	// production adapter has independent finite driver/query deadlines.
+	// MySQL sink has independent finite driver/query deadlines.
 	return result
 }
 
@@ -325,5 +330,5 @@ func joinUntil(done <-chan struct{}, deadline time.Time) bool {
 }
 
 // Also used by the cancellation goroutine: a faulty custom Close implementation
-// cannot panic across the goroutine boundary and terminate the trade listener.
+// cannot panic across the goroutine boundary and terminate the host process.
 func closeSocket(conn socket) { defer func() { _ = recover() }(); _ = conn.Close() }

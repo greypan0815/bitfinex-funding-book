@@ -33,7 +33,7 @@ ORDER BY expires_at, snapshot_id LIMIT ?`
 var ErrSnapshotIdentityConflict = errors.New("snapshot_identity_conflict")
 
 // MySQLSink owns an isolated, bounded pool. Construction is lazy: it neither
-// connects to MySQL nor creates schema. Backend Alembic owns this table.
+// connects to MySQL nor creates schema. Create the table yourself (see schema.sql).
 type MySQLSink struct {
 	db      *sql.DB
 	timeout time.Duration
@@ -67,7 +67,7 @@ func snapshotMySQLConfig(dsn string, timeout time.Duration) (*mysql.Config, erro
 		return nil, errors.New("invalid snapshot MySQL DSN")
 	}
 	// Never inherit unbounded I/O or local-time timestamp semantics from the
-	// trade listener's DSN. The query deadline also bounds waiting for the pool.
+	// DSN, which may be shared with another consumer. The query deadline also bounds waiting for the pool.
 	config.Timeout, config.ReadTimeout, config.WriteTimeout = timeout, timeout, timeout
 	config.ParseTime, config.Loc = true, time.UTC
 	config.MultiStatements, config.InterpolateParams = false, false
@@ -277,7 +277,7 @@ func normalizeSnapshotJSON(value any) any {
 }
 
 // StorageUsage reads only this sink's snapshot table using its same one-slot pool.
-// Standalone capture checks it before admission; no schema creation is performed.
+// It lets callers check table size before writing; no schema is created.
 func (s *MySQLSink) StorageUsage(ctx context.Context) (rows, bytes int64, err error) {
 	ctx, cancel := context.WithTimeout(ctx, s.timeout)
 	defer cancel()

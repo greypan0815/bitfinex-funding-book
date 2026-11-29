@@ -16,8 +16,12 @@ import (
 	"github.com/go-sql-driver/mysql"
 )
 
+// fixturePassword is a made-up value used only to check that configuration
+// errors never echo the password part of a DSN.
+const fixturePassword = "fixture-not-a-password"
+
 func TestMySQLSinkConfigurationIsFiniteIsolatedAndLazy(t *testing.T) {
-	const dsn = "user:secret@tcp(127.0.0.1:1)/market?timeout=0s&readTimeout=0s&writeTimeout=0s&parseTime=false&loc=Local&multiStatements=true&interpolateParams=true&autocommit=0"
+	const dsn = "user:" + fixturePassword + "@tcp(127.0.0.1:1)/market?timeout=0s&readTimeout=0s&writeTimeout=0s&parseTime=false&loc=Local&multiStatements=true&interpolateParams=true&autocommit=0"
 	timeout := 7 * time.Second
 	config, err := snapshotMySQLConfig(dsn, timeout)
 	if err != nil {
@@ -41,8 +45,8 @@ func TestMySQLSinkConfigurationIsFiniteIsolatedAndLazy(t *testing.T) {
 			t.Fatalf("accepted invalid timeout %v", invalid)
 		}
 	}
-	for _, invalid := range []string{"user:secret@tcp(bad)/market?timeout=bad", "user:secret@tcp(localhost)/"} {
-		if _, err := NewMySQLSink(invalid, timeout); err == nil || strings.Contains(err.Error(), "secret") {
+	for _, invalid := range []string{"user:" + fixturePassword + "@tcp(bad)/market?timeout=bad", "user:" + fixturePassword + "@tcp(localhost)/"} {
+		if _, err := NewMySQLSink(invalid, timeout); err == nil || strings.Contains(err.Error(), fixturePassword) {
 			t.Fatal("configuration failures must be rejected without exposing credentials")
 		}
 	}

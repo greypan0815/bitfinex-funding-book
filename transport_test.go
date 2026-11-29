@@ -15,7 +15,7 @@ import (
 )
 
 // This is the actual Gorilla transport on loopback only. It never dials the
-// public endpoint, supplies credentials, or changes production configuration.
+// public endpoint and supplies no credentials.
 func localBookServer(t *testing.T, gap bool) (*httptest.Server, <-chan error) {
 	t.Helper()
 	finished := make(chan error, 1)

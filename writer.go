@@ -9,8 +9,8 @@ import (
 	"time"
 )
 
-// Byte limits complement row capacity: large depth captures must not occupy
-// the entire shared 512 MiB listener container while MySQL is unavailable.
+// Byte limits complement row capacity: large depth captures must not grow the
+// in-memory queue without bound while the sink is unavailable.
 const MaxQueuedSnapshotBytes = 8 << 20
 const MaxSnapshotBytes = 1 << 20
 
