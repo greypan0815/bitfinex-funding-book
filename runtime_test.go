@@ -476,3 +476,41 @@ func TestWorkerPanicsAreContainedAndSocketCloses(t *testing.T) {
 		})
 	}
 }
+
+// feedLoopReasonAfterFirstSession runs one session built from frames, then
+// returns the book's quality reason as seen when the loop dials again.
+func feedLoopReasonAfterFirstSession(t *testing.T, frames []string) (any, any) {
+	t.Helper()
+	s := serviceFor(t, &fakeSink{})
+	s.config.ReconnectBase = time.Millisecond
+	s.config.ReconnectMax = time.Millisecond
+	s.jitter = func() float64 { return 0 }
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	var status, reason any
+	calls := 0
+	s.connect = func(context.Context) (socket, error) {
+		calls++
+		if calls == 2 {
+			captured := snapshot(t, s.book, 0)
+			status = captured.Status
+			reason = captured.Features["quality"].(map[string]any)["reason"]
+			cancel()
+			return nil, errors.New("dial_stopped")
+		}
+		conn := newSocket(frames...)
+		conn.failAtEnd = true
+		return conn, nil
+	}
+	s.feedLoop(ctx)
+	return status, reason
+}
+func TestFeedLoopDisconnectReasonPerCase(t *testing.T) {
+	status, reason := feedLoopReasonAfterFirstSession(t, append(sessionFrames(10), `[42,"hb",4]`))
+	equal(t, status, "gap")
+	equal(t, reason, "sequence_gap_or_reordering")
+
+	status, reason = feedLoopReasonAfterFirstSession(t, sessionFrames(10))
+	equal(t, status, "disconnected")
+	equal(t, reason, "transport_failure_or_timeout")
+}

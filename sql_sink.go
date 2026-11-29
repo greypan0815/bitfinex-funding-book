@@ -277,7 +277,7 @@ func normalizeSnapshotJSON(value any) any {
 }
 
 // StorageUsage reads only this sink's snapshot table using its same one-slot pool.
-// Standalone capture checks it before admission; no schema creation is performed.
+// It lets callers check table size before writing; no schema is created.
 func (s *MySQLSink) StorageUsage(ctx context.Context) (rows, bytes int64, err error) {
 	ctx, cancel := context.WithTimeout(ctx, s.timeout)
 	defer cancel()

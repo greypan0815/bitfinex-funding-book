@@ -426,7 +426,6 @@ func (b *Book) Snapshot(now time.Time, periodic bool, dropped uint64) (Snapshot,
 		"provenance":  map[string]any{"provider": "bitfinex", "channel": "book", "precision": "P0", "frequency": "F0", "requested_depth": b.config.Depth, "limited_depth": true, "rate_unit": "daily_fraction", "amount_unit": b.config.Symbol[1:], "bps_unit": "daily_rate_basis_points", "sequence_flag": SequenceFlag, "timestamp_source": "collector_receipt_utc", "raw_event_retained": false},
 		"quality":     map[string]any{"reason": reason, "age_seconds": age, "last_book_update_at": iso(b.lastBookUpdateAt), "snapshot_received_at": iso(b.snapshotReceivedAt), "duplicate_frames": b.duplicates, "resync_count": b.resyncs, "stale_after_seconds": b.config.StaleAfter.Seconds()},
 		"sample_kind": kind, "sample_bucket_at": bucket, "retention_days": b.config.RetentionDays, "book_features": features,
-		"unavailable_sources": map[string]any{"frr": "not_collected", "public_trades": "not_joined", "statistics_15m": "not_joined", "volatility": "not_computed"},
 	}}
 	if b.connectionID != nil {
 		v := *b.connectionID
